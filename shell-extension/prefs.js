@@ -101,6 +101,9 @@ function ufwOn() {
 /** The rule that lets nearby devices reach the receiver: TCP 8771 on awdl0. */
 const UFW_RULE = 'sudo ufw allow in on awdl0 from fe80::/10 to any port 8771 proto tcp';
 
+/** The same for Quick Share: TCP 8772 on the network the computer is on. */
+const UFW_RULE_QUICK_SHARE = 'sudo ufw allow 8772/tcp';
+
 /**
  * GNOME Shell's version, from GNOME Shell itself: the preferences run in
  * the Extensions app.
@@ -225,6 +228,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             icon_name: 'preferences-system-symbolic',
         });
         general.add(this._nameGroup());
+        general.add(this._protocolsGroup());
         general.add(this._folderGroup());
         general.add(this._firewallGroup());
         general.add(this._sandboxGroup());
@@ -308,6 +312,32 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         return group;
     }
 
+    _protocolsGroup() {
+        const group = new Adw.PreferencesGroup({
+            title: _('Devices'),
+            description: _('What TuxDrop receives from and sends to.'),
+        });
+        const airDrop = new Adw.SwitchRow({
+            title: _('AirDrop'),
+            subtitle: _('iPhone, iPad and Mac, nearby'),
+        });
+        this._settings.bind('airdrop', airDrop, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(airDrop);
+        this._quickShareRow = new Adw.SwitchRow({title: _('Quick Share')});
+        this._settings.bind('quick-share', this._quickShareRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(this._quickShareRow);
+        this._syncQuickShare();
+        return group;
+    }
+
+    _syncQuickShare() {
+        this._quickShareRow.subtitle = this._daemon?.QuickShare === 'missing'
+            ? _('Needs rquickshare-service, which is not installed')
+            : _('Android devices and others, on the same network');
+        if (this._firewallQuickShare)
+            this._firewallQuickShare.visible = this._daemon?.QuickShare === 'ready';
+    }
+
     _folderGroup() {
         const group = new Adw.PreferencesGroup({
             title: _('Receive Folder'),
@@ -380,23 +410,30 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             title: _('Firewall'),
             visible: false,
         });
-        const row = new Adw.ActionRow({
-            title: _('ufw Is On'),
-            subtitle: _('Unless it lets nearby devices in on TCP port 8771, they do not see this computer. Copy the command that allows it, and run it in a terminal.'),
-        });
-        const copy = new Gtk.Button({
-            icon_name: 'edit-copy-symbolic',
-            tooltip_text: _('Copy the Command'),
-            valign: Gtk.Align.CENTER,
-        });
-        copy.add_css_class('flat');
-        copy.connect('clicked', () => {
-            this._window.get_clipboard().set(UFW_RULE);
-            this._toast(_('Command copied'));
-        });
-        row.add_suffix(copy);
-        row.activatable_widget = copy;
-        this._firewallWarning.add(row);
+        const addRow = (title, subtitle, rule) => {
+            const row = new Adw.ActionRow({title, subtitle});
+            const copy = new Gtk.Button({
+                icon_name: 'edit-copy-symbolic',
+                tooltip_text: _('Copy the Command'),
+                valign: Gtk.Align.CENTER,
+            });
+            copy.add_css_class('flat');
+            copy.connect('clicked', () => {
+                this._window.get_clipboard().set(rule);
+                this._toast(_('Command copied'));
+            });
+            row.add_suffix(copy);
+            row.activatable_widget = copy;
+            this._firewallWarning.add(row);
+            return row;
+        };
+        addRow(_('ufw Is On'),
+            _('Unless it lets nearby devices in on TCP port 8771, they do not see this computer. Copy the command that allows it, and run it in a terminal.'),
+            UFW_RULE);
+        this._firewallQuickShare = addRow(_('ufw and Quick Share'),
+            _('Android devices connect to TCP port 8772. Copy the command that allows it, and run it in a terminal.'),
+            UFW_RULE_QUICK_SHARE);
+        this._firewallQuickShare.visible = false;
 
         // ufw rewrites its settings when turned on or off.
         try {
@@ -712,11 +749,11 @@ export default class TuxDropPreferences extends ExtensionPreferences {
 
     _syncCard() {
         const running = Boolean(this._daemon?.g_name_owner);
-        const word = running ? this._daemon.Compatibility : 'not-running';
+        const word = running ? this._daemon.AirDrop ?? this._daemon.Compatibility : 'not-running';
         const blocker = blockers(_)[word];
-        this._stateRow.subtitle = blocker
-            ? GLib.markup_escape_text(blocker.reason(), -1)
-            : _('Ready');
+        this._stateRow.subtitle = word === 'off'
+            ? _('AirDrop is turned off')
+            : GLib.markup_escape_text(blocker?.reason() ?? _('Ready'), -1);
 
         const card = running
             ? this._daemon.get_cached_property('Card')?.recursiveUnpack() ?? {}
@@ -802,6 +839,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
 
     _syncDaemon() {
         this._syncCard();
+        this._syncQuickShare();
         this._syncFolder();
         this._syncSandbox();
     }

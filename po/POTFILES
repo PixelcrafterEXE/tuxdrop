@@ -16,6 +16,7 @@ daemon/src/browse.rs
 daemon/src/compat.rs
 daemon/src/dbus.rs
 daemon/src/folder.rs
+daemon/src/quickshare.rs
 daemon/src/radio.rs
 daemon/src/send.rs
 daemon/src/transfers.rs

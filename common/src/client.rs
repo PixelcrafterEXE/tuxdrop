@@ -114,7 +114,11 @@ pub trait Daemon {
     fn accepts_without_asking(&self) -> zbus::Result<bool>;
 }
 
-/// The kind of Apple device a receiver is.
+/// What the id and the model of a Quick Share device start with. The model
+/// goes on with its kind: `phone`, `tablet`, `computer`, or nothing.
+pub const QUICK_SHARE: &str = "quickshare:";
+
+/// The kind of device a receiver is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Phone,
@@ -156,6 +160,14 @@ impl Kind {
     }
 
     fn from_model(model: &str) -> Kind {
+        if let Some(kind) = model.strip_prefix(QUICK_SHARE) {
+            return match kind {
+                "phone" => Kind::Phone,
+                "tablet" => Kind::Tablet,
+                "computer" => Kind::Computer,
+                _ => Kind::Other,
+            };
+        }
         if model.starts_with("iPhone") {
             Kind::Phone
         } else if model.starts_with("iPad") {
@@ -167,8 +179,11 @@ impl Kind {
         }
     }
 
-    /// How the device is called, `None` when unknown.
-    pub fn name(self) -> Option<&'static str> {
+    /// How a device of this model is called, `None` when unknown.
+    pub fn label(self, model: &str) -> Option<&'static str> {
+        if model.starts_with(QUICK_SHARE) {
+            return Some("Quick Share");
+        }
         match self {
             Kind::Phone => Some("iPhone"),
             Kind::Tablet => Some("iPad"),
@@ -181,7 +196,7 @@ impl Kind {
 /// What a device needs to answer, to say after none did. In English:
 /// translate it where it shows.
 pub const CHECK_DEVICE: &str = n_(
-    "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes.",
+    "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes, or Quick Share to Everyone.",
 );
 
 /// `text` from another device, safe to show: control characters, which
@@ -319,6 +334,12 @@ mod tests {
         assert_eq!(Kind::from_model("iMac21,1"), Kind::Computer);
         assert_eq!(Kind::from_model(""), Kind::Other);
         assert_eq!(Kind::from_model("Watch6,1"), Kind::Other);
+        assert_eq!(Kind::from_model("quickshare:phone"), Kind::Phone);
+        assert_eq!(Kind::from_model("quickshare:"), Kind::Other);
+        // Not an iPhone.
+        let label = |model| Kind::new(model, "").label(model);
+        assert_eq!(label("quickshare:phone"), Some("Quick Share"));
+        assert_eq!(label("iPhone13,2"), Some("iPhone"));
     }
 
     #[test]

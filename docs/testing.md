@@ -101,6 +101,16 @@ With the iPhone nearby:
 5. Press Super+Shift+R: the toggle turns on for the period picked last. Press it again: it turns off.
 6. Remove both with the clear button: the shortcuts do nothing any more, at once.
 
+## Quick Share
+
+With `rquickshare-service` installed, and an Android device on the same network, visible to everyone in Quick Share:
+
+1. Turn the toggle on: the computer shows up on the Android device. Send it a photo, then a link, and accept each.
+2. `tuxdrop devices` lists the device as "Quick Share". Send it a file and a link.
+3. Cancel a large transfer from each side.
+4. Turn AirDrop off in the settings: Wi-Fi stays on in exclusive mode too, and steps 1 and 2 still work.
+5. Turn Quick Share off: the device goes away.
+
 ## When something goes wrong
 
 | Symptom | Check |

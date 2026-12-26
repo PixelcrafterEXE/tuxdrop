@@ -5,7 +5,7 @@
 <h1 align="center">TuxDrop</h1>
 
 <p align="center">
-  Share files between Linux and nearby Apple devices from GNOME, compatible with AirDrop.<br>
+  Share files between Linux and nearby devices from GNOME, compatible with AirDrop and Quick Share.<br>
   A Quick Settings toggle, notifications to accept files, "Send with TuxDrop" in Files and a button to send your clipboard.<br>
   Built on top of <a href="https://github.com/t4t5/owly">owly</a>, which runs the wireless protocols.
 </p>
@@ -31,6 +31,7 @@ https://github.com/user-attachments/assets/6b667b60-0311-48bc-93c4-b7daa32cf367
 - A Wi-Fi card supported by owly: see [compatibility](docs/compatibility.md).
 - GNOME Desktop
 - Bluetooth, to find devices when sending.
+- For Android devices, [rquickshare's service](https://github.com/Martichou/rquickshare/tree/master/service). It works without owly and on any Wi-Fi card.
 
 ## Installation
 
