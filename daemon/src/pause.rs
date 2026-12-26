@@ -1,5 +1,5 @@
-//! AirDrop's pause while Quick Share sends over the receiver's own Wi-Fi
-//! network: the card has a channel for that and for the Wi-Fi network in use,
+//! AirDrop's pause while Quick Share uses a Wi-Fi network of its own, the
+//! receiver's or one opened here: the card has a channel for that and for the Wi-Fi network in use,
 //! and none left for AirDrop.
 
 use std::sync::{Arc, Mutex};

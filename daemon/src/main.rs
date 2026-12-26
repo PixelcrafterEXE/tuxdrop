@@ -147,6 +147,8 @@ async fn run() -> Result<ExitCode, String> {
     let compatibility =
         compat::Compatibility::start(notifier(session.clone()), radio.clone()).await;
     let bluetooth = bluetooth::Bluetooth::start(notifier(session.clone())).await;
+    let pause = pause::Pause::new(visibility.clone(), browsing.clone());
+    let _ = quick_share.pause.set(pause.clone());
     connection
         .object_server()
         .at(
@@ -157,7 +159,7 @@ async fn run() -> Result<ExitCode, String> {
                 browsing: browsing.clone(),
                 sending: sending.clone(),
                 quick_share: quick_share.clone(),
-                pause: pause::Pause::new(visibility.clone(), browsing.clone()),
+                pause,
                 leaving_wifi: Default::default(),
                 compatibility,
                 bluetooth,

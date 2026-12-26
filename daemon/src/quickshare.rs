@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::os::fd::OwnedFd;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures_util::StreamExt;
@@ -16,7 +16,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 use zbus::zvariant::Fd;
 
-use crate::pause::Paused;
+use crate::pause::{Pause, Paused};
 use crate::receive::{Incoming, UNASKED_MAX_SECONDS};
 use crate::transfers::{Transfers, UnderWay, explain};
 use crate::visibility::Notify;
@@ -49,6 +49,7 @@ trait Share {
     fn cancel(&self, id: u64) -> zbus::Result<()>;
     fn route(&self, receiver: &str) -> zbus::Result<String>;
     fn may_leave_wifi(&self) -> zbus::Result<()>;
+    fn request_route(&self, id: u64) -> zbus::Result<String>;
     fn answer(&self, id: u64, accept: bool) -> zbus::Result<()>;
 
     #[zbus(signal)]
@@ -129,6 +130,8 @@ pub struct QuickShare {
     notify: Notify,
     transfers: Arc<Transfers>,
     inner: Mutex<Inner>,
+    /// AirDrop's, once there is one.
+    pub pause: OnceLock<Arc<Pause>>,
     /// Whether anything runs: the daemon doesn't restart meanwhile.
     busy: watch::Sender<bool>,
 }
@@ -182,6 +185,7 @@ impl QuickShare {
             notify,
             transfers,
             inner: Mutex::default(),
+            pause: OnceLock::new(),
             busy: watch::Sender::new(false),
         });
         let mut signals = this.share.inner().receive_all_signals().await?;
@@ -490,10 +494,19 @@ impl QuickShare {
         let (Ok(id), Some(paused)) = (id, paused) else {
             return;
         };
-        let (this, id) = (self.clone(), id - FIRST_ID);
+        let id = id - FIRST_ID;
+        self.hold_while(paused, move |inner| inner.sending.contains_key(&id));
+    }
+
+    fn hold_while(
+        self: &Arc<Self>,
+        paused: Paused,
+        under_way: impl Fn(&Inner) -> bool + Send + 'static,
+    ) {
+        let this = self.clone();
         tokio::spawn(async move {
             let _paused = paused;
-            while this.inner.lock().unwrap().sending.contains_key(&id) {
+            while under_way(&this.inner.lock().unwrap()) {
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }
         });
@@ -518,7 +531,9 @@ impl QuickShare {
     }
 
     /// Answers request `id`, one of ours. False if it isn't waiting any more.
-    pub async fn answer(&self, id: u64, accept: bool) -> bool {
+    /// AirDrop pauses first if the transfer comes over a Wi-Fi network opened
+    /// here.
+    pub async fn answer(self: &Arc<Self>, id: u64, accept: bool) -> bool {
         let id = id - FIRST_ID;
         {
             let mut inner = self.inner.lock().unwrap();
@@ -532,6 +547,12 @@ impl QuickShare {
             }
         }
         self.changed();
+        if accept && self.share.request_route(id).await.as_deref() == Ok("hotspot") {
+            if let Some(pause) = self.pause.get() {
+                let paused = pause.start().await;
+                self.hold_while(paused, move |inner| inner.accepted.contains_key(&id));
+            }
+        }
         let answered = self.share.answer(id, accept).await.is_ok();
         if !answered && self.inner.lock().unwrap().accepted.remove(&id).is_some() {
             self.changed();
