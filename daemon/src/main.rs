@@ -11,6 +11,7 @@ mod compat;
 mod dbus;
 mod extension;
 mod folder;
+mod pause;
 mod quickshare;
 mod radio;
 mod receive;
@@ -156,6 +157,8 @@ async fn run() -> Result<ExitCode, String> {
                 browsing: browsing.clone(),
                 sending: sending.clone(),
                 quick_share: quick_share.clone(),
+                pause: pause::Pause::new(visibility.clone(), browsing.clone()),
+                leaving_wifi: Default::default(),
                 compatibility,
                 bluetooth,
                 radio: radio.clone(),

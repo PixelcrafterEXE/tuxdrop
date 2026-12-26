@@ -1,7 +1,7 @@
 //! The session D-Bus API of the daemon.
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 use zbus::interface;
 use zbus::object_server::SignalEmitter;
@@ -11,7 +11,8 @@ use crate::bluetooth::Bluetooth;
 use crate::browse::{self, BrowseError, Browsing};
 use crate::compat::{self, Compatibility};
 use crate::folder::Folder;
-use crate::quickshare::{self, QuickShare};
+use crate::pause::Pause;
+use crate::quickshare::{self, QuickShare, Route};
 use crate::radio::StartError;
 use crate::receive::{Inbox, Notice};
 use crate::send::{self, SendError, Sending};
@@ -25,6 +26,9 @@ pub struct Daemon {
     pub browsing: Arc<Browsing>,
     pub sending: Arc<Sending>,
     pub quick_share: Arc<QuickShare>,
+    pub pause: Arc<Pause>,
+    /// The programs whose next transfer may leave the Wi-Fi network in use.
+    pub leaving_wifi: Mutex<HashSet<String>>,
     pub compatibility: Arc<Compatibility>,
     pub bluetooth: Arc<Bluetooth>,
     pub radio: Arc<crate::radio::Radio>,
@@ -131,7 +135,20 @@ impl Daemon {
     /// Whether to try AirDrop: also when it can't work, for its error, if
     /// there is no Quick Share to use instead.
     fn tries_airdrop(&self) -> bool {
-        self.airdrop_ready() || (crate::settings::airdrop() && !self.quick_share.ready())
+        !self.pause.active()
+            && (self.airdrop_ready() || (crate::settings::airdrop() && !self.quick_share.ready()))
+    }
+
+    /// Before a transfer to `receiver` of Quick Share: AirDrop pauses if the
+    /// transfer moves to the receiver's own Wi-Fi network.
+    async fn make_way(&self, client: &str, receiver: &str) -> Option<crate::pause::Paused> {
+        let leaving = self.leaving_wifi.lock().unwrap().remove(client);
+        match self.quick_share.route(receiver).await {
+            Route::Hotspot => {}
+            Route::LeavingWifi if leaving => self.quick_share.may_leave_wifi().await,
+            _ => return None,
+        }
+        Some(self.pause.start().await)
     }
 
     fn nothing_on(&self) -> bool {
@@ -169,6 +186,10 @@ impl Daemon {
     /// `Stop`, with AirDrop, Quick Share or both. When already visible, only
     /// the end changes.
     async fn set_visible(&self, seconds: u32) -> Result<(), Error> {
+        // AirDrop follows once it goes on.
+        if crate::settings::airdrop() {
+            self.pause.set_visible(Some(seconds));
+        }
         let airdrop = async {
             if !self.tries_airdrop() {
                 return None;
@@ -194,6 +215,7 @@ impl Daemon {
 
     /// Stops being visible and gives the radio back.
     async fn stop(&self) {
+        self.pause.set_visible(None);
         tokio::join!(
             self.visibility.stop("asked to stop"),
             self.quick_share.stop()
@@ -243,6 +265,23 @@ impl Daemon {
         peers
     }
 
+    /// Whether a transfer to `receiver` is slow, over Bluetooth, unless
+    /// `MayLeaveWifi` lets it leave the Wi-Fi network in use: the card can't
+    /// be on the receiver's network as well.
+    async fn needs_wifi_left(&self, receiver: &str) -> bool {
+        match quickshare::receiver(receiver) {
+            Some(receiver) => self.quick_share.route(receiver).await == Route::LeavingWifi,
+            None => false,
+        }
+    }
+
+    /// Lets the caller's next `Send` leave the Wi-Fi network in use until the
+    /// transfer ends. It is joined again afterwards.
+    async fn may_leave_wifi(&self, #[zbus(header)] header: zbus::message::Header<'_>) {
+        let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        self.leaving_wifi.lock().unwrap().insert(client);
+    }
+
     /// Sends `files`, each the name the receiver sees and a file the
     /// client opened for reading, to `receiver`, an id from `PeerFound`.
     /// Returns the transfer's id at once; the outcome comes with
@@ -260,7 +299,9 @@ impl Daemon {
             .map(|(name, fd)| (name, std::os::fd::OwnedFd::from(fd)))
             .collect();
         if let Some(receiver) = quickshare::receiver(receiver) {
+            let paused = self.make_way(&client, receiver).await;
             let id = self.quick_share.send(&client, files, receiver).await;
+            self.quick_share.hold_until_sent(&id, paused);
             return id.map_err(quick_share_error);
         }
         Ok(self.sending.send(&client, files, receiver).await?)
@@ -282,6 +323,7 @@ impl Daemon {
                 )));
             };
             let url = tuxdrop_common::share::check_url(url).map_err(Error::InvalidUrls)?;
+            // Too small for a network of its own.
             let id = self.quick_share.send_url(&client, &url, receiver).await;
             return id.map_err(quick_share_error);
         }

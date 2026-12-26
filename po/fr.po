@@ -1387,3 +1387,19 @@ msgstr "Envoyé à {name}"
 #: window/src/picker.rs:638
 msgid "Send to Another Device"
 msgstr "Envoyer à un autre appareil"
+
+#: window/src/picker.rs
+msgid "Disconnect Wi-Fi to Send Faster?"
+msgstr "Déconnecter le Wi-Fi pour envoyer plus vite ?"
+
+#: window/src/picker.rs
+msgid "This computer can't be on your Wi-Fi network and on the device's at once. Wi-Fi comes back when the transfer ends. Over Bluetooth, Wi-Fi stays connected, but large files take long."
+msgstr "Cet ordinateur ne peut pas être à la fois sur votre réseau Wi-Fi et sur celui de l'appareil. Le Wi-Fi revient à la fin du transfert. En Bluetooth, le Wi-Fi reste connecté, mais les gros fichiers prennent du temps."
+
+#: window/src/picker.rs
+msgid "Use Bluetooth"
+msgstr "Utiliser le Bluetooth"
+
+#: window/src/picker.rs
+msgid "Disconnect Wi-Fi"
+msgstr "Déconnecter le Wi-Fi"

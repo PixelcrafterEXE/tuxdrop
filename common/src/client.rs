@@ -41,6 +41,13 @@ pub trait Daemon {
     /// transfer's id.
     fn send(&self, files: &[(&str, Fd<'_>)], receiver: &str) -> zbus::Result<u64>;
 
+    /// Whether a transfer to `receiver` is slow, unless `may_leave_wifi` lets
+    /// it leave the Wi-Fi network in use.
+    fn needs_wifi_left(&self, receiver: &str) -> zbus::Result<bool>;
+
+    /// Lets the next `send` leave the Wi-Fi network until it ends.
+    fn may_leave_wifi(&self) -> zbus::Result<()>;
+
     /// Cancels transfer `id`, which ends with `SendFailed`.
     fn cancel(&self, id: u64) -> zbus::Result<()>;
 

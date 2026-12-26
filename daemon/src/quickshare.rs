@@ -16,10 +16,11 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 use zbus::zvariant::Fd;
 
+use crate::pause::Paused;
 use crate::receive::{Incoming, UNASKED_MAX_SECONDS};
 use crate::transfers::{Transfers, UnderWay, explain};
 use crate::visibility::Notify;
-use crate::{browse, receive, send, settings};
+use crate::{ble, browse, receive, send, settings};
 use tuxdrop_common::client::QUICK_SHARE;
 use tuxdrop_common::i18n::gettext;
 
@@ -46,6 +47,8 @@ trait Share {
     fn send(&self, files: &[(&str, Fd<'_>)], receiver: &str) -> zbus::Result<u64>;
     fn send_url(&self, url: &str, receiver: &str) -> zbus::Result<u64>;
     fn cancel(&self, id: u64) -> zbus::Result<()>;
+    fn route(&self, receiver: &str) -> zbus::Result<String>;
+    fn may_leave_wifi(&self) -> zbus::Result<()>;
     fn answer(&self, id: u64, accept: bool) -> zbus::Result<()>;
 
     #[zbus(signal)]
@@ -102,6 +105,17 @@ impl State {
     }
 }
 
+/// How a transfer to a device goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Route {
+    /// Over a Wi-Fi network that it opens.
+    Hotspot,
+    /// The same, if the network in use may be left.
+    LeavingWifi,
+    /// Over the network, or Bluetooth only.
+    Other,
+}
+
 /// Where the notices go: the same places as AirDrop's.
 pub struct Notices {
     pub received: mpsc::UnboundedSender<receive::Notice>,
@@ -143,6 +157,9 @@ struct Visible {
     period: u64,
     /// Short enough to accept without asking, if the user chose so.
     short: bool,
+    /// Bluetooth, for the devices that aren't on the same network. `None`
+    /// until it is on, or without an adapter.
+    bluetooth: Option<ble::Powered>,
 }
 
 impl QuickShare {
@@ -280,7 +297,10 @@ impl QuickShare {
             let period = inner.periods;
             let duration = Duration::from_secs(seconds.into());
             let end = SystemTime::now() + duration;
+            // Stays on from one period to the next.
+            let bluetooth = inner.visible.take().and_then(|v| v.bluetooth);
             inner.visible = Some(Visible {
+                bluetooth,
                 until: if seconds == 0 {
                     0
                 } else {
@@ -292,6 +312,7 @@ impl QuickShare {
             period
         };
         self.changed();
+        self.clone().keep_bluetooth_on(period);
         if seconds > 0 {
             // The service stops by itself: this only says so.
             let this = self.clone();
@@ -307,6 +328,32 @@ impl QuickShare {
             });
         }
         Ok(())
+    }
+
+    /// Turns Bluetooth on for this period of visibility, if it isn't yet. The
+    /// computer is visible on the network meanwhile, and without it.
+    fn keep_bluetooth_on(self: Arc<Self>, period: u64) {
+        let is_on = |inner: &Inner| {
+            inner
+                .visible
+                .as_ref()
+                .is_some_and(|v| v.bluetooth.is_some())
+        };
+        if is_on(&self.inner.lock().unwrap()) {
+            return;
+        }
+        tokio::spawn(async move {
+            match ble::Powered::new().await {
+                Ok(powered) => {
+                    let mut inner = self.inner.lock().unwrap();
+                    // Dropped, and turned off again, if the period is over.
+                    if let Some(visible) = inner.visible.as_mut().filter(|v| v.period == period) {
+                        visible.bluetooth = Some(powered);
+                    }
+                }
+                Err(e) => tracing::info!("Quick Share: only on the network: {e}"),
+            }
+        });
     }
 
     /// Stops being visible. Nothing happens when not visible.
@@ -421,6 +468,35 @@ impl QuickShare {
     pub async fn send_url(&self, client: &str, url: &str, receiver: &str) -> zbus::Result<u64> {
         let id = self.share.send_url(url, receiver).await?;
         Ok(self.sent(client, id))
+    }
+
+    pub async fn route(&self, receiver: &str) -> Route {
+        // An error: a service without it, or no such device.
+        match self.share.route(receiver).await.as_deref() {
+            Ok("hotspot") => Route::Hotspot,
+            Ok("leaving-wifi") => Route::LeavingWifi,
+            _ => Route::Other,
+        }
+    }
+
+    pub async fn may_leave_wifi(&self) {
+        if let Err(e) = self.share.may_leave_wifi().await {
+            tracing::warn!("Quick Share: {e}");
+        }
+    }
+
+    /// Keeps `paused` until transfer `id` has ended.
+    pub fn hold_until_sent(self: &Arc<Self>, id: &zbus::Result<u64>, paused: Option<Paused>) {
+        let (Ok(id), Some(paused)) = (id, paused) else {
+            return;
+        };
+        let (this, id) = (self.clone(), id - FIRST_ID);
+        tokio::spawn(async move {
+            let _paused = paused;
+            while this.inner.lock().unwrap().sending.contains_key(&id) {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+        });
     }
 
     fn sent(&self, client: &str, id: u64) -> u64 {
