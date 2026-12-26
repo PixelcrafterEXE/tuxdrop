@@ -18,6 +18,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - In the send window, the sign that ends a sending turns to the theme's green once sent, or red when declined or failed, while its circle closes. A cancelled sending keeps the accent color.
 - The percent of the sending progress is in bold, before the sizes.
 
+### Fixed
+
+- A click on the notification of an incoming request asks with "Accept" and "Decline" in a dialog. It did nothing, and in the list of notifications GNOME folds the buttons away.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
