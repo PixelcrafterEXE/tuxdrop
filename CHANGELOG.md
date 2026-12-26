@@ -10,7 +10,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - Quick Share, with Android devices and others, on the same network or nearby over Bluetooth, beside AirDrop: the same toggle, notifications, send window and command. It needs rquickshare's D-Bus service, and nothing changes without it. AirDrop and Quick Share can each be turned off under Devices in the settings (`airdrop` and `quick-share`). When AirDrop can't work on the computer, Quick Share still does. The daemon has two new properties, `AirDrop` and `QuickShare`.
-- Without a shared network, Quick Share moves from Bluetooth to a Wi-Fi network the receiver opens, while the computer stays on its own. AirDrop pauses meanwhile. With a card that can't be on two networks, the send window asks whether to disconnect Wi-Fi or to stay on Bluetooth. The daemon has two new methods, `NeedsWifiLeft` and `MayLeaveWifi`.
+- Without a shared network, Quick Share moves from Bluetooth to a Wi-Fi network that the receiver opens, or the computer when it receives, while the computer stays on its own. AirDrop pauses meanwhile. With a card that can't be on two networks, the send window asks whether to disconnect Wi-Fi or to stay on Bluetooth. The daemon has two new methods, `NeedsWifiLeft` and `MayLeaveWifi`.
 - Keyboard shortcuts for "Send Clipboard" and for the Quick Settings toggle, none by default, set in a new Keyboard Shortcuts group of the General page of the settings. A shortcut must use Super, or Ctrl and Alt together, and one GNOME or the other shortcut already uses is refused. In Files, Ctrl+C then the clipboard shortcut sends the selected files. The settings are `shortcut-send-clipboard` and `shortcut-visibility`.
 
 ### Changed
