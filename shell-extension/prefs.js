@@ -183,6 +183,16 @@ function folderProblem(path) {
 }
 
 /**
+ * The user's Downloads folder, whose name depends on the language.
+ *
+ * @returns {string} its path
+ */
+function downloadsFolder() {
+    return GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) ??
+        GLib.build_filenamev([GLib.get_home_dir(), 'Downloads']);
+}
+
+/**
  * A path as the user reads it, with `~` for the home folder.
  *
  * @param {string} path an absolute path
@@ -353,7 +363,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         });
         this._folderWarning.add_css_class('warning');
         this._folderRow.add_suffix(this._folderWarning);
-        this._folderReset = this._resetButton(_('Reset to TuxDrop'),
+        this._folderReset = this._resetButton(_('Reset to the Default Folder'),
             () => this._settings.set_string('receive-folder', ''));
         this._folderRow.add_suffix(this._folderReset);
         const choose = new Gtk.Button({
@@ -381,6 +391,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         const bookmark = new Adw.SwitchRow({
             title: _('Show in the Files Sidebar'),
         });
+        this._bookmarkRow = bookmark;
         this._settings.bind('sidebar-bookmark', bookmark, 'active', Gio.SettingsBindFlags.DEFAULT);
         group.add(bookmark);
         // The daemon can't write the bookmarks: its program does, outside
@@ -584,7 +595,19 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._settings.set_string('receive-folder', isDefault ? '' : path);
     }
 
+    /**
+     * Where files go without a folder set, or when it can't be used.
+     *
+     * @returns {string} its path
+     */
     _defaultFolder() {
+        // The daemon also checks where links lead.
+        const {ReceiveFolder, ReceiveFolderSetting, ReceiveFolderProblem} = this._daemon ?? {};
+        if (ReceiveFolder && (ReceiveFolderSetting === '' || ReceiveFolderProblem))
+            return ReceiveFolder;
+        const downloads = downloadsFolder();
+        if (!folderProblem(downloads))
+            return downloads;
         return GLib.build_filenamev([GLib.get_home_dir(), DOWNLOAD_DIR]);
     }
 
@@ -600,6 +623,8 @@ export default class TuxDropPreferences extends ExtensionPreferences {
     _syncFolder() {
         this._folderRow.subtitle = GLib.markup_escape_text(shortPath(this._folder()), -1);
         this._folderReset.visible = this._settings.get_string('receive-folder') !== '';
+        // Files has its own place for the Downloads folder.
+        this._bookmarkRow.visible = this._folder() !== downloadsFolder();
         // The daemon's word on it, which comes after it restarts.
         const running = Boolean(this._daemon?.g_name_owner);
         // Only once the daemon is busy, sending included: idle, it

@@ -606,7 +606,7 @@ impl Daemon {
     }
 
     /// Why the folder set in the settings is not used, and received files
-    /// go to `~/TuxDrop` instead, in one sentence, for example
+    /// go to the default folder instead, in one sentence, for example
     /// "/home/me/.ssh is in a hidden folder." Empty when it is used.
     #[zbus(property)]
     fn receive_folder_problem(&self) -> String {

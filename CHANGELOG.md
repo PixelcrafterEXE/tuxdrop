@@ -14,6 +14,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Received files go to the Downloads folder by default, in place of `~/TuxDrop`, which is used only when the Downloads folder can't be, as when it links to another disk. A folder chosen in the settings stays. Files received before stay in `~/TuxDrop`. The Downloads folder keeps its own icon and its own place in the Files sidebar.
 - The README opens with a short video, from turning TuxDrop on to sending a photo both ways with an iPhone, in place of the screenshots.
 - In the send window, the sign that ends a sending turns to the theme's green once sent, or red when declined or failed, while its circle closes. A cancelled sending keeps the accent color.
 - The percent of the sending progress is in bold, before the sizes.

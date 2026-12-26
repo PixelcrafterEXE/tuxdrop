@@ -48,7 +48,7 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `Card` | Property, `a{sv}` | The card owly uses, from owlyd's report: `interface`, `driver`, `device` (USB or PCI id), `status` (`tested`...), `mode` (`shared`, `exclusive`, `active-monitor` or `concurrent`), `channel` (`u`) and `channels` (`au`, the AirDrop channels it can transmit on). Keys owlyd doesn't report are left out |
 | `ReceiveFolder` | Property, `s` | The folder received files go to. Fixed while the daemon runs |
 | `ReceiveFolderSetting` | Property, `s` | The `receive-folder` setting the folder in use comes from. Fixed while the daemon runs: when the setting differs, the new folder waits for the daemon to be idle |
-| `ReceiveFolderProblem` | Property, `s` | Why the folder set is not used, in one sentence, for example `/home/me/.ssh is in a hidden folder.` Received files then go to `~/TuxDrop`. Empty when it is used |
+| `ReceiveFolderProblem` | Property, `s` | Why the folder set is not used, in one sentence, for example `/home/me/.ssh is in a hidden folder.` Received files then go to the default folder. Empty when it is used |
 | `Sandbox` | Property, `s` | `full`, `reduced` (the system refuses user namespaces: see [security-model.md](security-model.md#reduced-sandbox)), or `none` when the daemon was not started by its unit |
 
 `State`, `VisibleUntil`, `AskBeforeReceiving`, `AcceptsWithoutAsking`, `Browsing`, `Busy`, `Transferring`, `Compatibility`, `CompatibilityReason`, `AirDrop`, `QuickShare`, `TurnsWifiOff`, `Card` and `Bluetooth` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address, or `quickshare:` and its address and port. The model of a Quick Share device is `quickshare:` followed by `phone`, `tablet`, `computer` or nothing. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest` and `RequestAccepted`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
@@ -78,7 +78,7 @@ The settings are in GSettings, schema `io.github.antonin_biernacki.TuxDrop` (`da
 | `display-name` | Empty: GNOME's device name, else the host name | Daemon: the name nearby devices show |
 | `airdrop` | `true` | Daemon: use AirDrop |
 | `quick-share` | `true` | Daemon: use Quick Share, when rquickshare's service is installed |
-| `receive-folder` | Empty: `~/TuxDrop` | Daemon: where received files go |
+| `receive-folder` | Empty: the Downloads folder, or `~/TuxDrop` if that can't be used | Daemon: where received files go |
 | `sidebar-bookmark` | `true` | `tuxdrop-daemon --prepare` and `--bookmark`: bookmark the receive folder in the sidebar of Files |
 | `ask-before-receiving` | `true` | Daemon: turned off, requests are accepted without asking, only while visible for 10 minutes or less |
 | `warn-wifi-off` | `true` | Extension, window, command: ask before becoming visible turns off Wi-Fi |

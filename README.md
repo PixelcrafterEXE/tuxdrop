@@ -100,7 +100,7 @@ systemctl --user daemon-reload
 First turn off "Show in the Files Sidebar" in the settings, which removes TuxDrop's bookmark. Then remove the package (`sudo dnf remove tuxdrop`, `sudo apt remove tuxdrop` or `sudo pacman -R tuxdrop`), or run `sudo ninja -C build uninstall` from the source folder. Received files stay where they are.
 
 ## Usage
-**To receive**, turn on the TuxDrop toggle in Quick Settings, then share from the device with AirDrop. Accepted files go to `~/TuxDrop`, or to another folder chosen in TuxDrop Settings, from the Quick Settings menu.
+**To receive**, turn on the TuxDrop toggle in Quick Settings, then share from the device with AirDrop. Accepted files go to your Downloads folder, or to another folder chosen in TuxDrop Settings, from the Quick Settings menu.
 
 **To send**, activate AirDrop on the Apple devices with "Everyone for 10 Minutes" and keep the screen on. Then right-click files in Files and pick "Send with TuxDrop", or copy something and pick "Send Clipboard" in the TuxDrop menu (a clipboard manager such as [Clipboard Indicator](https://extensions.gnome.org/extension/779/clipboard-indicator/) can be useful to send something copied earlier). Both "Send Clipboard" and the toggle can get a keyboard shortcut in TuxDrop Settings: in Files, Ctrl+C then the shortcut sends the selected files.
 

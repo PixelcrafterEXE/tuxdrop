@@ -21,7 +21,7 @@
     <key name="receive-folder" type="s">
       <default>''</default>
       <summary>Receive folder</summary>
-      <description>Absolute path of the folder received files go to. Empty: ~/@DOWNLOAD_DIR@. It must be in the home folder and not hidden. The daemon restarts to use a new folder once it is idle.</description>
+      <description>Absolute path of the folder received files go to. Empty: the Downloads folder, or ~/@DOWNLOAD_DIR@ if that can't be used. It must be in the home folder and not hidden. The daemon restarts to use a new folder once it is idle.</description>
     </key>
     <key name="sidebar-bookmark" type="b">
       <default>true</default>

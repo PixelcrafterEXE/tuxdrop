@@ -871,8 +871,8 @@ msgid "Folder"
 msgstr "Dossier"
 
 #: shell-extension/prefs.js:356
-msgid "Reset to TuxDrop"
-msgstr "Revenir à TuxDrop"
+msgid "Reset to the Default Folder"
+msgstr "Revenir au dossier par défaut"
 
 #: shell-extension/prefs.js:361
 msgid "Choose a Folder"
